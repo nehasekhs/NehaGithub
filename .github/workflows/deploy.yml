@@ -1,47 +1,86 @@
-name: ITTechGenie Website CI-CD
+name: GreenBasket CI-CD
+
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+
   pull_request:
-    branches: [main]
+    branches:
+      - main
+
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v6
-      - name: Validate files
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Validate Files
         run: |
           set -e
           test -s index.html
+          test -s products.html
+          test -s cart.html
           test -s style.css
           test -s script.js
+          test -s business-logic.js
+          test -s package.json
+
       - name: Validate JavaScript
-        run: node --check script.js
-      - name: Package website
+        run: |
+          node --check script.js
+          node --check business-logic.js
+
+      - name: Install Dependencies
+        run: npm install
+
+      - name: Run Tests
+        run: npm test
+
+      - name: Package Website
         run: |
           mkdir -p dist
-          cp index.html style.css script.js dist/
+          cp index.html dist/
+          cp products.html dist/
+          cp cart.html dist/
+          cp style.css dist/
+          cp script.js dist/
+
       - uses: actions/configure-pages@v5
         if: github.event_name != 'pull_request'
-      - uses: actions/upload-pages-artifact@v4
+
+      - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
           path: dist
+
   deploy:
     needs: build
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
       pages: write
       id-token: write
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - name: Deploy website
+      - name: Deploy Website
         id: deployment
         uses: actions/deploy-pages@v4
